@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>跳遠裁判系統 v3.5 (晉級倒序表)</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --active-tab: #2980b9;
+            --bg: #f0f2f5;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            background-color: var(--bg);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- 設定頁面 --- */
+        #setupPanel {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; z-index: 999;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 20px; box-sizing: border-box;
+        }
+        .input-group { margin-bottom: 20px; width: 100%; max-width: 400px; }
+        .input-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .input-group input { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        .btn-start {
+            background: var(--active-tab); color: white; border: none;
+            padding: 15px 40px; font-size: 20px; border-radius: 50px;
+            cursor: pointer; width: 100%; max-width: 400px;
+        }
+
+        /* --- 主內容區 --- */
+        #mainContent {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+            padding-bottom: 110px; 
+            background: var(--bg);
+        }
+
+        .tab-pane {
+            display: none;
+            flex-direction: column;
+            padding: 10px;
+            box-sizing: border-box;
+            min-height: 100%;
+        }
+        .tab-pane.active { display: flex; }
+
+        /* --- Tab 1: 輸入介面 --- */
+        .info-card {
+            background: white; border-radius: 12px;
+            padding: 12px; margin-bottom: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            text-align: center;
+            position: relative;
+        }
+        
+        .info-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 5px;
+        }
+        .round-badge {
+            background: var(--primary); color: white;
+            padding: 4px 12px; border-radius: 20px; font-size: 14px;
+            font-weight: bold;
+        }
+        .btn-edit-std {
+            background: white; border: 1px solid #ccc; color: #555;
+            padding: 4px 10px; border-radius: 15px; font-size: 13px;
+            cursor: pointer; display: flex; align-items: center;
+        }
+        .btn-edit-std:active { background: #eee; }
+
+        .jumper-bib { font-size: 42px; font-weight: 800; color: var(--primary); margin: 5px 0; }
+        .next-hint { color: #888; font-size: 14px; }
+
+        #scoreDisplay {
+            background: #222; color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-size: 56px; text-align: center;
+            padding: 15px; margin-bottom: 15px;
+            border-radius: 12px; letter-spacing: 4px;
+            font-weight: bold;
+        }
+
+        /* --- 鍵盤佈局 --- */
+        .keypad {
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr);
+            grid-auto-rows: minmax(65px, auto);
+            gap: 12px; 
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .keypad button {
+            border: none; border-radius: 10px;
+            font-size: 26px; font-weight: bold;
+            background: white; 
+            box-shadow: 0 4px 0 #dcdcdc;
+            transition: all 0.1s;
+            cursor: pointer;
+            color: #333;
+            padding: 15px 0;
+        }
+        
+        .keypad button:active { transform: translateY(4px); box-shadow: none; }
+
+        .btn-red { color: #c0392b !important; background: #ffecec !important; box-shadow: 0 4px 0 #ffcccc !important; }
+        .btn-green { color: #27ae60 !important; background: #e8f8f5 !important; box-shadow: 0 4px 0 #ccece6 !important; }
+        .btn-yellow { color: #d35400 !important; background: #fef9e7 !important; box-shadow: 0 4px 0 #fdebd0 !important; }
+        .btn-back { color: #fff !important; background: #7f8c8d !important; box-shadow: 0 4px 0 #5f6a6b !important; font-size: 22px !important; }
+
+        /* --- Tab 2: 排名樣式與控制列 --- */
+        .rank-controls {
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 15px; background: white; padding: 8px;
+            border-radius: 30px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            width: fit-content; margin-left: auto; margin-right: auto;
+        }
+        .rank-btn {
+            width: 32px; height: 32px; border-radius: 50%; border: 1px solid #ddd;
+            background: #f8f9fa; color: var(--primary); font-size: 18px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .rank-btn:active { background: #e2e6ea; }
+        .rank-info { margin: 0 15px; font-size: 16px; font-weight: bold; color: #555; min-width: 100px; text-align: center; }
+
+        table { width: 100%; border-collapse: collapse; background: white; font-size: 14px; margin-bottom: 20px; }
+        th, td { border: 1px solid #eee; padding: 12px 6px; text-align: center; }
+        th { background: #f8f9fa; position: sticky; top: 0; font-weight: bold; z-index: 10; }
+        .rank-row:nth-child(even) { background: #fdfdfd; }
+        .active-row { background: #e3f2fd !important; border-left: 5px solid var(--active-tab); }
+
+        /* --- 底部導航欄 --- */
+        #bottomNav {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            height: 65px; background: white;
+            display: flex; border-top: 1px solid #ddd;
+            z-index: 500;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        .nav-item {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            font-size: 14px; color: #aaa; font-weight: bold;
+            flex-direction: column; cursor: pointer;
+        }
+        .nav-item.active { color: var(--active-tab); background: #f4faff; }
+        .nav-icon { font-size: 24px; margin-bottom: 4px; }
+
+        /* --- Modal 樣式 --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 1000;
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-box {
+            background: white; width: 85%; max-height: 80vh;
+            border-radius: 15px; padding: 25px; overflow-y: auto;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .modal-icon { font-size: 50px; display: block; margin-bottom: 10px; }
+        .modal-title { font-size: 24px; font-weight: bold; color: var(--primary); margin-bottom: 10px; }
+        .modal-text { font-size: 18px; color: #555; margin-bottom: 20px; line-height: 1.5; }
+        .modal-btn {
+            background: var(--active-tab); color: white; border: none;
+            padding: 12px 30px; font-size: 18px; border-radius: 8px;
+            cursor: pointer; width: 100%;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="setupPanel">
+        <h2 style="color: var(--primary);">🏆 跳遠裁判系統 v3.5</h2>
+        <div class="input-group">
+            <label>選手人數</label>
+            <input type="number" id="totalAthletes" value="12" inputmode="numeric">
+        </div>
+        <div class="input-group">
+            <label>DNS 缺席號碼 (例如: 3, 5)</label>
+            <input type="text" id="dnsList" inputmode="numeric">
+        </div>
+        <div class="input-group">
+            <label>免丈量標準 (若不設定請留白)</label>
+            <input type="number" id="minStandard" placeholder="未設定 (例如: 4.00)" step="0.01" inputmode="decimal">
+        </div>
+        <button class="btn-start" onclick="initGame()">開始比賽</button>
+    </div>
+
+    <div id="mainContent">
+        
+        <div id="tabInput" class="tab-pane active">
+            <div class="info-card">
+                <div class="info-header">
+                    <div class="round-badge" id="roundBadge">第 1 跳</div>
+                    <button class="btn-edit-std" onclick="changeStandard()">
+                        <span id="stdDisplay">📏 標準: --</span> ✎
+                    </button>
+                </div>
+                
+                <div class="jumper-bib" id="currentBib">#1</div>
+                <div class="next-hint" id="nextHint">下一位: #2</div>
+            </div>
+
+            <div id="scoreDisplay">_.__</div>
+
+            <div class="keypad">
+                <button onclick="inputNum(7)">7</button>
+                <button onclick="inputNum(8)">8</button>
+                <button onclick="inputNum(9)">9</button>
+                
+                <button onclick="inputNum(4)">4</button>
+                <button onclick="inputNum(5)">5</button>
+                <button onclick="inputNum(6)">6</button>
+                
+                <button onclick="inputNum(1)">1</button>
+                <button onclick="inputNum(2)">2</button>
+                <button onclick="inputNum(3)">3</button>
+                
+                <button class="btn-red" onclick="inputSpecial('X')">X<br><span style="font-size:12px">失敗</span></button>
+                <button onclick="inputNum(0)">0</button>
+                <button class="btn-green" onclick="inputSpecial('O')">O<br><span style="font-size:12px" id="btn-o-text">未達標</span></button>
+
+                <button class="btn-yellow" onclick="inputSpecial('-')">Pass</button>
+                <button class="btn-back" style="grid-column: span 2;" onclick="handleBack()">⌫ 倒退 / 回上一位</button>
+            </div>
+            
+            <div style="height: 20px;"></div>
+        </div>
+
+        <div id="tabRank" class="tab-pane">
+            <h3 id="rankTitle" style="margin:10px 0 5px; text-align:center;">即時排名 (Top 8)</h3>
+            
+            <div class="rank-controls">
+                <div class="rank-btn" onclick="changeRankLimit(-1)">-</div>
+                <div class="rank-info" id="rankLimitText">顯示前 8 名</div>
+                <div class="rank-btn" onclick="changeRankLimit(1)">+</div>
+            </div>
+
+            <table id="rankTable">
+                <thead>
+                    <tr><th style="width:15%">名次</th><th style="width:20%">號碼</th><th>最佳</th><th>本輪</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            
+            <h3 style="margin:20px 0 10px; text-align:center;">完整紀錄表</h3>
+            <div style="overflow-x: auto;">
+                <table id="fullTable" style="min-width: 100%;">
+                    <thead>
+                        <tr><th>號</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>R5</th><th>R6</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="bottomNav">
+        <div class="nav-item active" onclick="switchTab('input')">
+            <span class="nav-icon">⌨</span>
+            <span>輸入成績</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('rank')">
+            <span class="nav-icon">📊</span>
+            <span>查看排名</span>
+        </div>
+    </div>
+
+    <div id="qualifyModal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-title">🏁 前三跳結束</div>
+            <p class="modal-text">已篩選前 8 名，下表為 <b>第 4 跳出場順序 (倒序)</b>：</p>
+            <table id="qualifyTable" style="margin-bottom:20px; width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr>
+                        <th style="background:#eee;border:1px solid #ddd;">順序</th>
+                        <th style="background:#eee;border:1px solid #ddd;">號碼</th>
+                        <th style="background:#eee;border:1px solid #ddd;">名次</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <button class="modal-btn" onclick="startFinals()">確認並開始第 4 跳</button>
+        </div>
+    </div>
+
+    <div id="msgModal" class="modal-overlay">
+        <div class="modal-box">
+            <span class="modal-icon" id="msgIcon">📢</span>
+            <div class="modal-title" id="msgTitle">標題</div>
+            <div class="modal-text" id="msgBody">內容文字</div>
+            <button class="modal-btn" id="msgBtn" onclick="nextRoundAction()">確認</button>
+        </div>
+    </div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep(type) {
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        
+        if(type === 'key') {
+            osc.frequency.setValueAtTime(600, now);
+            gain.gain.setValueAtTime(0.05, now);
+            osc.start(now); osc.stop(now + 0.08);
+        } else if (type === 'ok') {
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+            gain.gain.setValueAtTime(0.1, now);
+            osc.start(now); osc.stop(now + 0.2);
+        } else if (type === 'back') {
+            osc.frequency.setValueAtTime(200, now);
+            osc.type = 'sawtooth';
+            gain.gain.setValueAtTime(0.1, now);
+            osc.start(now); osc.stop(now + 0.15);
+        }
+    }
+
+    let athletes = {};
+    let originalOrder = [];
+    let finalOrder = [];
+    let activeOrder = [];
+    let currentRound = 1;
+    let currentIndex = 0;
+    let inputBuf = "";
+    let isLocked = false;
+    let minStandard = 0;
+    let rankLimit = 8; 
+
+    function initGame() {
+        const total = parseInt(document.getElementById('totalAthletes').value);
+        const dnsRaw = document.getElementById('dnsList').value;
+        const stdInput = document.getElementById('minStandard').value;
+        minStandard = stdInput ? parseFloat(stdInput) : 0;
+        
+        let dnsSet = new Set();
+        if(dnsRaw) dnsRaw.split(/[,， ]+/).forEach(x => x && dnsSet.add(parseInt(x)));
+
+        athletes = {};
+        originalOrder = [];
+        
+        for(let i=1; i<=total; i++) {
+            if(!dnsSet.has(i)) {
+                athletes[i] = {
+                    id: i,
+                    jumps: [null,null,null,null,null,null],
+                    bestVal: -1,
+                    bestStr: "--"
+                };
+                originalOrder.push(i);
+            }
+        }
+
+        if(originalOrder.length === 0) return alert("無有效選手");
+
+        activeOrder = originalOrder;
+        document.getElementById('setupPanel').style.display = 'none';
+        updateUI();
+    }
+
+    function changeRankLimit(delta) {
+        rankLimit += delta;
+        if(rankLimit < 1) rankLimit = 1;
+        updateRankHeader();
+        renderTables();
+    }
+
+    function updateRankHeader() {
+        document.getElementById('rankLimitText').innerText = `顯示前 ${rankLimit} 名`;
+        document.getElementById('rankTitle').innerText = `即時排名 (Top ${rankLimit})`;
+    }
+
+    function changeStandard() {
+        let newStd = prompt("請輸入新的免丈量標準 (公尺):", minStandard > 0 ? minStandard : "");
+        if (newStd !== null) {
+            if (newStd.trim() === "") {
+                minStandard = 0;
+            } else if (!isNaN(newStd)) {
+                minStandard = parseFloat(newStd);
+            }
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('roundBadge').innerText = `第 ${currentRound} 跳`;
+        
+        let stdText = minStandard > 0 ? `📏 標準: ${minStandard.toFixed(2)}m` : `📏 標準: 未設定`;
+        document.getElementById('stdDisplay').innerText = stdText;
+        
+        let oText = minStandard > 0 ? `< ${minStandard.toFixed(2)}` : "未丈量";
+        document.getElementById('btn-o-text').innerText = oText;
+
+        if(currentIndex < activeOrder.length) {
+            let currID = activeOrder[currentIndex];
+            document.getElementById('currentBib').innerText = `#${currID}`;
+            
+            let nextText = "本輪結束";
+            if(currentIndex + 1 < activeOrder.length) {
+                nextText = `下一位: #${activeOrder[currentIndex+1]}`;
+            }
+            document.getElementById('nextHint').innerText = nextText;
+        }
+
+        let disp = document.getElementById('scoreDisplay');
+        if(inputBuf === "") {
+            disp.innerText = "_.__";
+            disp.style.color = "#555";
+        } else {
+            disp.style.color = "#0f0";
+            if(["X","O","-"].includes(inputBuf)) {
+                let map = {
+                    "X": "X (失敗)", 
+                    "O": minStandard > 0 ? `O (<${minStandard})` : "O (免丈量)", 
+                    "-": "PASS"
+                };
+                disp.innerText = map[inputBuf];
+            } else {
+                let s = inputBuf;
+                if(s.length===1) disp.innerText = s + ".__";
+                if(s.length===2) disp.innerText = s[0] + "." + s[1] + "_";
+                if(s.length===3) disp.innerText = s[0] + "." + s.substring(1);
+            }
+        }
+        renderTables();
+    }
+
+    function inputNum(n) {
+        if(isLocked) return;
+        if(["X","O","-"].includes(inputBuf)) return;
+        if(inputBuf.length >= 3) return;
+        beep('key');
+        inputBuf += n;
+        updateUI();
+        if(inputBuf.length === 3) autoSubmit();
+    }
+
+    function inputSpecial(char) {
+        if(isLocked) return;
+        beep('key');
+        inputBuf = char;
+        updateUI();
+        autoSubmit();
+    }
+
+    function autoSubmit() {
+        isLocked = true;
+        setTimeout(() => { saveScore(); isLocked = false; }, 300);
+    }
+
+    function saveScore() {
+        let currID = activeOrder[currentIndex];
+        let ath = athletes[currID];
+        
+        let valStr = inputBuf;
+        if(inputBuf.length === 3 && !isNaN(inputBuf)) {
+            valStr = inputBuf[0] + "." + inputBuf.substring(1);
+        }
+        
+        ath.jumps[currentRound-1] = valStr;
+        recalcBest(ath);
+        beep('ok');
+        inputBuf = "";
+        
+        currentIndex++;
+        if(currentIndex >= activeOrder.length) {
+            handleRoundEnd();
+        } else {
+            updateUI();
+        }
+    }
+
+    function handleRoundEnd() {
+        if(currentRound === 3) {
+            prepareFinalsModal();
+        } else if (currentRound === 6) {
+            showMsgModal("🏆 比賽結束", "所有跳次已完成，請查看最終排名。", "rank");
+        } else {
+            let nextR = currentRound + 1;
+            showMsgModal(
+                `第 ${currentRound} 跳結束`, 
+                `準備進入 <b style="color:var(--active-tab); font-size:22px">第 ${nextR} 跳</b>`, 
+                "next"
+            );
+        }
+    }
+
+    function showMsgModal(title, body, actionType) {
+        document.getElementById('msgIcon').innerText = (actionType === 'rank') ? '🏆' : '📢';
+        document.getElementById('msgTitle').innerText = title;
+        document.getElementById('msgBody').innerHTML = body;
+        
+        let btn = document.getElementById('msgBtn');
+        if(actionType === 'rank') {
+            btn.innerText = "查看最終排名";
+            btn.onclick = function() {
+                document.getElementById('msgModal').style.display = 'none';
+                switchTab('rank');
+            };
+        } else {
+            btn.innerText = "確認並開始";
+            btn.onclick = function() {
+                document.getElementById('msgModal').style.display = 'none';
+                proceedNextRound();
+            };
+        }
+        document.getElementById('msgModal').style.display = 'flex';
+    }
+
+    function proceedNextRound() {
+        currentRound++;
+        currentIndex = 0;
+        updateUI();
+    }
+
+    // --- 修改：晉級名單準備 (倒序顯示 + 欄位調整) ---
+    function prepareFinalsModal() {
+        let sorted = getSortedAthletes();
+        // 取得成績有效者
+        let qualified = sorted.filter(a => a.bestVal > -1);
+        
+        // 補足8人
+        if(qualified.length < 8) {
+             let others = sorted.filter(a => a.bestVal <= -1);
+             qualified = qualified.concat(others.slice(0, 8 - qualified.length));
+        } else {
+             qualified = qualified.slice(0, 8); // 取前8名
+        }
+
+        // 倒序：排名第 8 的人要排第一個跳 (Reverse Rank)
+        let jumpingOrderList = [...qualified].reverse();
+        finalOrder = jumpingOrderList.map(a => a.id);
+        
+        let tbody = document.querySelector('#qualifyTable tbody');
+        tbody.innerHTML = "";
+        
+        // 產生列表：順序 1 (第8名) ~ 順序 8 (第1名)
+        jumpingOrderList.forEach((a, idx) => {
+             // 計算原始名次：總人數 - 索引值
+             // 例如 8人，idx 0 (第一位跳) 是 第 8 名
+             let rank = qualified.length - idx; 
+
+             tbody.innerHTML += `
+                <tr>
+                    <td style="border:1px solid #ddd; padding:8px; font-weight:bold;">${idx+1}</td> <td style="border:1px solid #ddd; padding:8px;"><b>#${a.id}</b></td> <td style="border:1px solid #ddd; padding:8px;">第 ${rank} 名</td> </tr>`;
+        });
+        
+        document.getElementById('qualifyModal').style.display = 'flex';
+    }
+
+    function startFinals() {
+        document.getElementById('qualifyModal').style.display = 'none';
+        activeOrder = finalOrder;
+        proceedNextRound();
+    }
+
+    function handleBack() {
+        if(isLocked) return;
+        beep('back');
+
+        if(inputBuf.length > 0) {
+            inputBuf = inputBuf.slice(0, -1);
+            updateUI();
+        } else {
+            if (currentIndex > 0) {
+                currentIndex--;
+                clearCurrentScore();
+            } else if (currentRound > 1) {
+                if(currentRound === 4) {
+                    activeOrder = originalOrder;
+                }
+                currentRound--;
+                currentIndex = activeOrder.length - 1;
+                clearCurrentScore();
+                
+                let oldText = document.getElementById('nextHint').innerText;
+                document.getElementById('nextHint').innerText = `已回到第 ${currentRound} 跳`;
+                document.getElementById('nextHint').style.color = "red";
+                setTimeout(()=>{ 
+                    document.getElementById('nextHint').style.color = "#888"; 
+                    updateUI(); 
+                }, 1500);
+            }
+            updateUI();
+        }
+    }
+
+    function clearCurrentScore() {
+        let currID = activeOrder[currentIndex];
+        athletes[currID].jumps[currentRound-1] = null;
+        recalcBest(athletes[currID]);
+    }
+
+    function recalcBest(ath) {
+        let maxV = -1, maxS = "--";
+        ath.jumps.forEach(s => {
+            if(!s) return;
+            let v = -1;
+            if(s==="O") v=0;
+            else if(["X","-"].includes(s)) v=-1;
+            else v = parseFloat(s);
+
+            if(v > maxV) { maxV = v; maxS = s; }
+            else if(v===0 && maxV <=0) { maxV=0; maxS="O"; }
+        });
+        ath.bestVal = maxV;
+        ath.bestStr = maxS;
+    }
+
+    function getSortedAthletes() {
+        return Object.values(athletes).sort((a,b) => b.bestVal - a.bestVal);
+    }
+
+    function renderTables() {
+        let sorted = getSortedAthletes();
+        let rankBody = document.querySelector('#rankTable tbody');
+        rankBody.innerHTML = "";
+        
+        sorted.slice(0, rankLimit).forEach((a, i) => {
+            let rowClass = (activeOrder[currentIndex] === a.id && currentRound <= 6) ? "active-row" : "";
+            let thisRound = a.jumps[currentRound-1] || "";
+            rankBody.innerHTML += `
+                <tr class="${rowClass}">
+                    <td>${i+1}</td>
+                    <td>#${a.id}</td>
+                    <td style="font-weight:bold; color:var(--primary)">${a.bestStr}</td>
+                    <td style="color:#666">${thisRound}</td>
+                </tr>`;
+        });
+
+        let fullBody = document.querySelector('#fullTable tbody');
+        fullBody.innerHTML = "";
+        let byBib = Object.values(athletes).sort((a,b) => a.id - b.id);
+        byBib.forEach(a => {
+             let tds = `<td>#${a.id}</td>`;
+             for(let r=0; r<6; r++) {
+                 let s = a.jumps[r] || "";
+                 let style = (s==="X") ? "color:red" : "";
+                 tds += `<td style="${style}">${s}</td>`;
+             }
+             fullBody.innerHTML += `<tr>${tds}</tr>`;
+        });
+    }
+
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        
+        if(tabName === 'input') {
+            document.getElementById('tabInput').classList.add('active');
+            document.querySelectorAll('.nav-item')[0].classList.add('active');
+            updateUI();
+        } else {
+            document.getElementById('tabRank').classList.add('active');
+            document.querySelectorAll('.nav-item')[1].classList.add('active');
+            renderTables();
+        }
+    }
+</script>
+</body>
+</html>
